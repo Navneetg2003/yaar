@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { rateLimit } from "express-rate-limit";
 
+import { connectDB } from "./db/mongo.js";
 import authRoutes from "./routes/auth.js";
 import chatRoutes from "./routes/chat.js";
 import moodRoutes from "./routes/mood.js";
@@ -44,6 +45,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Something went wrong on our end." });
 });
 
-app.listen(PORT, () => {
-  console.log(`Yaar server running on http://localhost:${PORT}`);
-});
+connectDB()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Yaar server running on http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error("Failed to connect to MongoDB, server not started:", err.message);
+    process.exit(1);
+  });

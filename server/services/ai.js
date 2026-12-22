@@ -59,10 +59,10 @@ function buildSystemPrompt(profile) {
   const personalitySection = profile
     ? `
 WHAT YOU KNOW ABOUT THIS PERSON:
-- Language style: ${profile.language_style || "not yet known"}
-- Humour type: ${profile.humour_type || "not yet known"}
-- Emotional pattern: ${profile.emotional_pattern || "not yet known"}
-- Response preference: ${profile.response_pref || "not yet known"}
+- Language style: ${profile.languageStyle || "not yet known"}
+- Humour type: ${profile.humourType || "not yet known"}
+- Emotional pattern: ${profile.emotionalPattern || "not yet known"}
+- Response preference: ${profile.responsePref || "not yet known"}
 
 Adapt your tone, language, and humour naturally to match them.`
     : `You are still getting to know this person. Be warm and neutral.

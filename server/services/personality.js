@@ -1,18 +1,13 @@
-import supabase from "../db/supabase.js";
+import PersonalityProfile from "../models/PersonalityProfile.js";
 import { getYaarResponse } from "./ai.js";
 
 export async function getPersonalityProfile(userId) {
-  const { data, error } = await supabase
-    .from("personality_profiles")
-    .select("*")
-    .eq("user_id", userId)
-    .single();
-
-  if (error && error.code !== "PGRST116") {
-    console.warn("Failed to fetch personality profile:", error.message);
+  try {
+    return await PersonalityProfile.findOne({ userId });
+  } catch (err) {
+    console.warn("Failed to fetch personality profile:", err.message);
+    return null;
   }
-
-  return data || null;
 }
 
 export async function updatePersonalityProfile(userId, recentMessages) {
@@ -41,21 +36,18 @@ ${userMessages}`;
     const cleaned = raw.replace(/```json|```/g, "").trim();
     const profile = JSON.parse(cleaned);
 
-    const { error } = await supabase
-      .from("personality_profiles")
-      .upsert(
-        {
-          user_id: userId,
-          language_style: profile.language_style,
-          humour_type: profile.humour_type,
-          emotional_pattern: profile.emotional_pattern,
-          response_pref: profile.response_pref,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
+    await PersonalityProfile.findOneAndUpdate(
+      { userId },
+      {
+        languageStyle: profile.language_style,
+        humourType: profile.humour_type,
+        emotionalPattern: profile.emotional_pattern,
+        responsePref: profile.response_pref,
+        updatedAt: new Date(),
+      },
+      { upsert: true, setDefaultsOnInsert: true }
+    );
 
-    if (error) throw error;
     console.log(`Personality updated for user ${userId}`);
   } catch (err) {
     console.warn("Personality update failed:", err.message);

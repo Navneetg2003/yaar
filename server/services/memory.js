@@ -1,5 +1,6 @@
 import redis from "../db/redis.js";
-import supabase from "../db/supabase.js";
+import Message from "../models/Message.js";
+import Conversation from "../models/Conversation.js";
 
 const RECENT_MSG_COUNT = 12;
 const REDIS_TTL = 60 * 60 * 24;
@@ -11,19 +12,15 @@ export async function getRecentMessages(userId) {
     const cached = await redis.get(key);
     if (cached) return cached;
   } catch (err) {
-    console.warn("Redis read failed, falling back to Postgres:", err.message);
+    console.warn("Redis read failed, falling back to MongoDB:", err.message);
   }
 
-  const { data, error } = await supabase
-    .from("messages")
-    .select("role, content")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
+  const docs = await Message.find({ userId })
+    .select("role content")
+    .sort({ createdAt: -1 })
     .limit(RECENT_MSG_COUNT);
 
-  if (error) throw new Error("Failed to fetch messages: " + error.message);
-
-  const messages = (data || []).reverse();
+  const messages = docs.reverse().map((m) => ({ role: m.role, content: m.content }));
 
   try {
     await redis.set(key, messages, { ex: REDIS_TTL });
@@ -35,11 +32,7 @@ export async function getRecentMessages(userId) {
 }
 
 export async function saveMessage(userId, conversationId, role, content) {
-  const { error } = await supabase
-    .from("messages")
-    .insert({ user_id: userId, conversation_id: conversationId, role, content });
-
-  if (error) throw new Error("Failed to save message: " + error.message);
+  await Message.create({ userId, conversationId, role, content });
 
   try {
     const key = `messages:${userId}`;
@@ -52,23 +45,16 @@ export async function saveMessage(userId, conversationId, role, content) {
 }
 
 export async function getOrCreateConversation(userId) {
-  const today = new Date().toISOString().split("T")[0];
+  // Match the original UTC day boundary (Postgres compared started_at
+  // against a bare "YYYY-MM-DD" string, which it reads as midnight UTC) —
+  // using local server time here would shift the cutoff if this ever runs
+  // somewhere with a non-UTC TZ set.
+  const now = new Date();
+  const todayUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-  const { data: existing } = await supabase
-    .from("conversations")
-    .select("id")
-    .eq("user_id", userId)
-    .gte("started_at", today)
-    .single();
+  const existing = await Conversation.findOne({ userId, startedAt: { $gte: todayUTC } });
+  if (existing) return existing._id;
 
-  if (existing) return existing.id;
-
-  const { data: newConv, error } = await supabase
-    .from("conversations")
-    .insert({ user_id: userId })
-    .select("id")
-    .single();
-
-  if (error) throw new Error("Failed to create conversation: " + error.message);
-  return newConv.id;
+  const created = await Conversation.create({ userId });
+  return created._id;
 }

@@ -1,5 +1,5 @@
 import express from "express";
-import supabase from "../db/supabase.js";
+import JournalEntry from "../models/JournalEntry.js";
 import { authMiddleware } from "../middleware/auth.js";
 
 const router = express.Router();
@@ -9,15 +9,10 @@ router.get("/", authMiddleware, async (req, res) => {
   const date = req.query.date || new Date().toISOString().split("T")[0];
 
   try {
-    const { data, error } = await supabase
-      .from("journal_entries")
-      .select("id, content, entry_date, updated_at")
-      .eq("user_id", userId)
-      .eq("entry_date", date)
-      .single();
+    const entry = await JournalEntry.findOne({ userId, entryDate: date })
+      .select("content entryDate updatedAt");
 
-    if (error && error.code !== "PGRST116") throw error;
-    res.json({ entry: data || null });
+    res.json({ entry: entry || null });
   } catch (err) {
     console.error("Journal fetch error:", err);
     res.status(500).json({ error: "Could not fetch journal entry." });
@@ -27,24 +22,20 @@ router.get("/", authMiddleware, async (req, res) => {
 router.put("/", authMiddleware, async (req, res) => {
   const userId = req.user.id;
   const { content, date } = req.body;
-  const entry_date = date || new Date().toISOString().split("T")[0];
+  const entryDate = date || new Date().toISOString().split("T")[0];
 
   if (typeof content !== "string") {
     return res.status(400).json({ error: "Content must be a string." });
   }
 
   try {
-    const { data, error } = await supabase
-      .from("journal_entries")
-      .upsert(
-        { user_id: userId, content, entry_date, updated_at: new Date().toISOString() },
-        { onConflict: "user_id,entry_date" }
-      )
-      .select("id, content, entry_date, updated_at")
-      .single();
+    const entry = await JournalEntry.findOneAndUpdate(
+      { userId, entryDate },
+      { content, updatedAt: new Date() },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
 
-    if (error) throw error;
-    res.json({ entry: data });
+    res.json({ entry });
   } catch (err) {
     console.error("Journal save error:", err);
     res.status(500).json({ error: "Could not save journal entry." });
@@ -55,14 +46,8 @@ router.get("/dates", authMiddleware, async (req, res) => {
   const userId = req.user.id;
 
   try {
-    const { data, error } = await supabase
-      .from("journal_entries")
-      .select("entry_date")
-      .eq("user_id", userId)
-      .order("entry_date", { ascending: false });
-
-    if (error) throw error;
-    res.json({ dates: (data || []).map((r) => r.entry_date) });
+    const entries = await JournalEntry.find({ userId }).select("entryDate").sort({ entryDate: -1 });
+    res.json({ dates: entries.map((e) => e.entryDate) });
   } catch (err) {
     console.error("Journal dates error:", err);
     res.status(500).json({ error: "Could not fetch journal dates." });

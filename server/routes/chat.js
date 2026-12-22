@@ -1,5 +1,5 @@
 import express from "express";
-import supabase from "../db/supabase.js";
+import Message from "../models/Message.js";
 import { crisisCheck, getCrisisResponse } from "../services/crisis.js";
 import { streamYaarResponse } from "../services/ai.js";
 import { getRecentMessages, saveMessage, getOrCreateConversation } from "../services/memory.js";
@@ -56,15 +56,12 @@ router.post("/message", authMiddleware, chatRateLimit, async (req, res) => {
 router.get("/history", authMiddleware, async (req, res) => {
   const userId = req.user.id;
   try {
-    const { data, error } = await supabase
-      .from("messages")
-      .select("id, role, content, flagged, created_at")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true })
+    const messages = await Message.find({ userId })
+      .select("role content flagged createdAt")
+      .sort({ createdAt: 1 })
       .limit(50);
 
-    if (error) throw error;
-    res.json({ messages: data || [] });
+    res.json({ messages });
   } catch (err) {
     console.error("History fetch error:", err);
     res.status(500).json({ error: "Could not fetch history." });
@@ -73,7 +70,7 @@ router.get("/history", authMiddleware, async (req, res) => {
 
 async function flagMessage(userId, content) {
   try {
-    await supabase.from("messages").insert({ user_id: userId, role: "user", content, flagged: true });
+    await Message.create({ userId, role: "user", content, flagged: true });
   } catch (err) {
     console.warn("Failed to flag message:", err.message);
   }

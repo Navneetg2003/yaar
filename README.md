@@ -105,7 +105,6 @@ React 18.3.1          - UI framework
 Vite 6.0.5            - Build tool & dev server
 TailwindCSS 3.4.17    - Utility-first CSS
 React Router 6.28.0   - Client-side routing
-@supabase/supabase-js - Database client
 Autoprefixer 10.4.20  - CSS vendor prefixes
 ```
 
@@ -114,7 +113,7 @@ Autoprefixer 10.4.20  - CSS vendor prefixes
 Node.js               - Runtime
 Express 5.2           - Web framework
 Groq SDK 1.1.2        - AI API client (llama-3.1-8b)
-Supabase              - PostgreSQL database
+Mongoose 9.9.0         - MongoDB object modeling
 Upstash Redis 1.37.0  - Cache layer
 JWT 9.0.3             - Token authentication
 Bcrypt 3.0.3          - Password hashing
@@ -124,7 +123,7 @@ CORS 2.8.6            - Cross-origin requests
 
 ### Database
 ```
-Supabase PostgreSQL   - Primary data storage
+MongoDB Atlas         - Primary data storage
 Upstash Redis         - Message caching
 ```
 
@@ -157,15 +156,13 @@ yaar/
 │   │   │   ├── useAuth.js           # Authentication state & methods
 │   │   │   └── useChat.js           # Chat state & SSE streaming
 │   │   ├── pages/                   # Full-page components
-│   │   │   ├── Chat.jsx             # Legacy chat page (deprecated)
 │   │   │   ├── ChatView.jsx         # Main chat interface
 │   │   │   ├── JournalView.jsx      # Journal editor
 │   │   │   ├── Login.jsx            # Auth page (register/login)
 │   │   │   ├── MoodView.jsx         # Mood tracking & history
 │   │   │   └── Onboarding.jsx       # 5-step feature intro
 │   │   ├── services/                # API & external services
-│   │   │   ├── api.js               # All HTTP requests
-│   │   │   └── supabase.js          # Supabase client (not heavily used)
+│   │   │   └── api.js               # All HTTP requests
 │   │   ├── utils/                   # Utility functions
 │   │   │   └── formatMessage.js     # Date/time formatting & mood utils
 │   │   ├── App.jsx                  # Main app router
@@ -183,14 +180,14 @@ yaar/
 ├── server/                          # Express backend
 │   ├── db/
 │   │   ├── redis.js                 # Upstash Redis client
-│   │   ├── supabase.js              # Supabase PostgreSQL client
-│   │   └── migrations/              # SQL schema files
-│   │       ├── 001_users.sql        # User accounts table
-│   │       ├── 002_conversations.sql# Chat sessions grouped by day
-│   │       ├── 003_messages.sql     # Chat message history
-│   │       ├── 004_personality.sql  # Learned personality profiles
-│   │       ├── 005_moods.sql        # Mood log entries
-│   │       └── 006_journal_entries.sql# Journal entries (1 per day)
+│   │   └── mongo.js                 # MongoDB connection (Mongoose)
+│   ├── models/                      # Mongoose schemas (replaces SQL migrations)
+│   │   ├── User.js
+│   │   ├── Conversation.js
+│   │   ├── Message.js
+│   │   ├── PersonalityProfile.js
+│   │   ├── Mood.js
+│   │   └── JournalEntry.js
 │   ├── jobs/
 │   │   └── personalityUpdater.js    # Batch personality profile updater
 │   ├── middleware/
@@ -255,9 +252,8 @@ PORT=5000
 # Frontend URL (for CORS)
 CLIENT_URL=http://localhost:5173
 
-# Supabase PostgreSQL
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_SERVICE_KEY=your-service-key
+# MongoDB Atlas
+DATABASE_URL=mongodb+srv://user:password@cluster.mongodb.net/Yaar?retryWrites=true&w=majority
 
 # Upstash Redis
 UPSTASH_REDIS_REST_URL=https://your-redis.upstash.io
@@ -275,10 +271,6 @@ JWT_SECRET=your-jwt-secret-key
 ```env
 # API Server URL
 VITE_API_URL=http://localhost:5000
-
-# Supabase (optional, mostly unused)
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
 ### Start Development Servers
@@ -589,12 +581,12 @@ index.js (Entry point)
 - Calls Groq API with llama-3.1-8b
 
 **Crisis Service** (crisis.js)
-- **crisisCheck()** - Keyword matching (30 keywords)
+- **crisisCheck()** - Keyword matching (29 keywords)
 - **getCrisisResponse()** - Returns helpline message
 - Used in POST /message route
 
 **Memory Service** (memory.js)
-- **getRecentMessages()** - Redis cache → Postgres fallback
+- **getRecentMessages()** - Redis cache → MongoDB fallback
 - **saveMessage()** - Inserts to DB + updates cache
 - **getOrCreateConversation()** - Creates per-day conversation
 
@@ -681,7 +673,7 @@ ELSE:
 **Cache invalidation:**
 - Auto-invalidates after 24h
 - Manual update on new message insert
-- Fallback to Postgres if Redis fails
+- Fallback to MongoDB if Redis fails
 
 ### Date-based Conversation Grouping
 
@@ -702,8 +694,7 @@ ELSE:
 |----------|----------|---------|---------|
 | PORT | Yes | 5000 | Server port |
 | CLIENT_URL | Yes | http://localhost:5173 | CORS origin |
-| SUPABASE_URL | Yes | https://xyz.supabase.co | Database host |
-| SUPABASE_SERVICE_KEY | Yes | sbp_xxxxx | DB admin key |
+| DATABASE_URL | Yes | mongodb+srv://user:pw@cluster.mongodb.net/Yaar | MongoDB connection string |
 | UPSTASH_REDIS_REST_URL | Yes | https://xyz.upstash.io | Redis host |
 | UPSTASH_REDIS_REST_TOKEN | Yes | AAABxx... | Redis token |
 | GROQ_API_KEY | Yes | gsk_xxxxx | Groq API key |
@@ -715,8 +706,6 @@ ELSE:
 | Variable | Required | Example | Purpose |
 |----------|----------|---------|---------|
 | VITE_API_URL | Optional | http://localhost:5000 | Backend URL |
-| VITE_SUPABASE_URL | Optional | https://xyz.supabase.co | (unused mostly) |
-| VITE_SUPABASE_ANON_KEY | Optional | eyJxx... | (unused mostly) |
 
 ---
 
@@ -796,7 +785,7 @@ npm run build
    ```
 
 2. **Use production credentials:**
-   - Real Supabase project
+   - Real MongoDB Atlas cluster
    - Real Upstash Redis instance
    - Real Groq API key
    - Strong JWT secret
@@ -868,7 +857,7 @@ EXPOSE 80
 ### "Redis connection error"
 - Check `UPSTASH_REDIS_REST_URL` and token
 - Verify internet connection
-- Falls back to Postgres (will be slower)
+- Falls back to MongoDB (will be slower)
 
 ### "Groq API error"
 - Verify `GROQ_API_KEY` is valid

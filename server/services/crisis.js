@@ -16,8 +16,9 @@ What you're feeling right now sounds incredibly heavy, and you don't have to car
 Please reach out to someone who can really help right now:
 
 📞 iCall: 9152987821 (Mon–Sat, 8am–10pm)
-📞 Vandrevala Foundation: 1860-2662-345 (24/7)
-📞 AASRA: 9820466627 (24/7)
+📞 Vandrevala Foundation: +91 9999 666 555 (24/7)
+📞 AASRA: +91 22 2754 6669 (24/7; helpline); +91 98204 66726 (contact)
+📞 Tele-MANAS: 14416 (24/7, free)
 
 These are real people who care and will listen — no judgment at all.
 
