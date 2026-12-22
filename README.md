@@ -253,7 +253,7 @@ PORT=5000
 CLIENT_URL=http://localhost:5173
 
 # MongoDB Atlas
-DATABASE_URL=mongodb+srv://user:password@cluster.mongodb.net/Yaar?retryWrites=true&w=majority
+DATABASE_URL=your-mongodb-atlas-connection-string
 
 # Upstash Redis
 UPSTASH_REDIS_REST_URL=https://your-redis.upstash.io
@@ -694,7 +694,7 @@ ELSE:
 |----------|----------|---------|---------|
 | PORT | Yes | 5000 | Server port |
 | CLIENT_URL | Yes | http://localhost:5173 | CORS origin |
-| DATABASE_URL | Yes | mongodb+srv://user:pw@cluster.mongodb.net/Yaar | MongoDB connection string |
+| DATABASE_URL | Yes | your-mongodb-atlas-connection-string | MongoDB connection string |
 | UPSTASH_REDIS_REST_URL | Yes | https://xyz.upstash.io | Redis host |
 | UPSTASH_REDIS_REST_TOKEN | Yes | AAABxx... | Redis token |
 | GROQ_API_KEY | Yes | gsk_xxxxx | Groq API key |
